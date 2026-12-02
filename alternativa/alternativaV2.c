@@ -20,6 +20,40 @@ void trocarNo(No **a, No **b) {
     *b = temp;
 }
 
+//Função subir e descer do Heap, que reorganiza a "árvore" com os valores correspondentes, se são os da esquerda o menor ou direita, e assim por diante
+void subir(MinHeap *heap, int i) {
+    while (i > 0) {
+        int pai = (i - 1) / 2;
+        if (heap->dados[i]->tempominutos < heap->dados[pai]->tempominutos) {
+            trocarNo(&heap->dados[i], &heap->dados[pai]);
+            i = pai;
+        } else {
+            break;
+        }
+    }
+}
+
+void descer(MinHeap *heap, int i) {
+    while (1) {
+        int menor = i;
+        int esquerda = 2 * i + 1;
+        int direita = 2 * i + 2;
+
+        if (esquerda < heap->tamanho && heap->dados[esquerda]->tempominutos < heap->dados[menor]->tempominutos) {
+            menor = esquerda;
+        }
+        if (direita < heap->tamanho && heap->dados[direita]->tempominutos < heap->dados[menor]->tempominutos) {
+            menor = direita;
+        }
+        if (menor != i) {
+            trocarNo(&heap->dados[i], &heap->dados[menor]);
+            i = menor;
+        } else {
+            break;
+        }
+    }
+}
+
 typedef struct No No;
 //Representa a estrutura de uma aresta/trecho
 typedef struct Aresta{
