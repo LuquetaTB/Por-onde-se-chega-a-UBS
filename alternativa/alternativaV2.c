@@ -54,6 +54,34 @@ void descer(MinHeap *heap, int i) {
     }
 }
 
+//Função para inserção de um nó na heap mínima
+void insercao_Heap(MinHeap *heap, No *no) {
+    if (heap->tamanho == heap->capacidade) {
+        heap->capacidade *= 2;
+        heap->dados = realloc(heap->dados, heap->capacidade * sizeof(No*));
+    }
+    heap->dados[heap->tamanho] = no;
+    subir(heap, heap->tamanho);
+    heap->tamanho++;
+}
+
+//Função para remoção do nó com o menor tempo(em minutos) da heap mínima
+No* removerMin(MinHeap *heap) {
+    if (heap->tamanho == 0) {
+        return NULL;
+    }
+    
+    No *min = heap->dados[0];
+    heap->tamanho--;
+
+    if (heap->tamanho > 0) {
+        heap->dados[0] = heap->dados[heap->tamanho];
+        descer(heap, 0);
+    }
+
+    return min;
+}
+
 typedef struct No No;
 //Representa a estrutura de uma aresta/trecho
 typedef struct Aresta{
