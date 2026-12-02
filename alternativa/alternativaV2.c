@@ -465,10 +465,20 @@ int executaDijkstra(Grafo *grafo, No *origem, No *destino){
 
     origem->tempominutos = 0;
 
-    while(1){
-        No *noAtual = menor_tempo(grafo);
+    MinHeap heap;
+    heap.capacidade = (grafo->quantidade > 0) ? grafo->quantidade * 2 : 16;
+    heap.tamanho = 0;
+    heap.dados = malloc(heap.capacidade * sizeof(No*));
 
-        if(noAtual == NULL || noAtual == destino){
+    insercao_Heap(&heap, origem);
+
+    while(heap.tamanho > 0){
+        No *noAtual = removerMin(&heap);
+
+        if(noAtual->visitado){
+            continue;
+        }
+        if(noAtual == destino){
             break;
         }
         noAtual->visitado = 1;
@@ -480,16 +490,38 @@ int executaDijkstra(Grafo *grafo, No *origem, No *destino){
                 if(novoTempo < aresta->destino->tempominutos){
                     aresta->destino->tempominutos = novoTempo;
                     aresta->destino->anterior = noAtual;
+                    insercao_Heap(&heap, aresta->destino);
                 }
             }
             aresta = aresta->prox_aresta;
         }
     }
 
+    free(heap.dados);
+
     if(destino == NULL){
         return 0;
     }
     return (destino->tempominutos == INT_MAX) ? -1 : destino->tempominutos;
+}
+
+//Trata a operação TEMPO a b
+void tempo(Grafo *grafo, const char *codA, const char *codB){
+    No *ponto_a = buscar_ponto(grafo, codA);
+    No *ponto_b = buscar_ponto(grafo, codB);
+
+    if(ponto_a == NULL || ponto_b == NULL){
+        printf("NAOEXISTE\n");
+        return;
+    }
+
+    int resultado = executaDijkstra(grafo, ponto_a, ponto_b);
+
+    if(resultado == -1){
+        printf("SEMCAMINHO\n");
+    }else{
+        printf("%d\n", resultado);
+    }
 }
 
 //Trata a operação TEMPO a b
