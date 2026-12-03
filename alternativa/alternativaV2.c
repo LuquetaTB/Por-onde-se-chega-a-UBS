@@ -6,6 +6,57 @@
 
 #define TAM_CODIGO 12
 
+typedef struct No No;
+typedef struct Aresta Aresta;
+
+struct Aresta{
+    No *destino;
+    int minutos;
+    int alagada;
+    struct Aresta *prox_aresta;
+};
+
+//Representa a estrutura de um nó/vertice
+struct No{
+    char ponto[13]; 
+    struct No *proximo;
+    int eh_ubs;
+    int visitado;
+    int passos;
+    int tempominutos;
+    struct No *anterior;
+    Aresta *adjacentes;
+};
+
+
+typedef struct ItemHash {
+    No *no;
+    struct ItemHash *prox;
+} ItemHash;
+
+
+typedef struct Hash {
+    ItemHash **tabela;
+    int tamanho;
+} Hash;
+
+// Estrutura para representar o grafo com pontero para o nó inicial e a quantidade de nós
+typedef struct Grafo{
+    No *inicio;
+    int quantidade;
+    Hash *hash;
+}Grafo;
+
+typedef struct Nofila{
+    No *ponto;
+    struct Nofila *prox;
+}Nofila;
+
+typedef struct Fila{
+    Nofila *inicio;
+    Nofila *fim;
+}Fila;
+
 //Estrutura do Min Heap, que funcionará como um redutor de processamento para deixar de ser O(N) para O(Log N) para inserção e remoção e O(1) para consulta
 typedef struct MinHeap{
     No **dados;
@@ -82,52 +133,35 @@ No* removerMin(MinHeap *heap) {
     return min;
 }
 
-typedef struct No No;
-//Representa a estrutura de uma aresta/trecho
-typedef struct Aresta{
-    No *destino;
-    int minutos;
-    int alagada;
-    struct Aresta *prox_aresta;
-}Aresta;
-
-//Representa a estrutura de um nó/vertice
-typedef struct No{
-    char ponto[13]; 
-    struct No *proximo;
-    int eh_ubs;
-    int visitado;
-    int passos;
-    int tempominutos;
-    struct No *anterior;
-    Aresta *adjacentes;
-} No;
-
-// Estrutura para representar o grafo com pontero para o nó inicial e a quantidade de nós
-typedef struct Grafo{
-    No *inicio;
-    int quantidade;
-}Grafo;
-
-typedef struct Nofila{
-    No *ponto;
-    struct Nofila *prox;
-}Nofila;
-
-typedef struct Fila{
-    Nofila *inicio;
-    Nofila *fim;
-}Fila;
-
-Grafo* criarGrafo(){
+Grafo* criarGrafo() {
     Grafo *grafo = malloc(sizeof(Grafo));
+
+    if (grafo == NULL) {
+        return NULL;
+    }
 
     grafo->inicio = NULL;
     grafo->quantidade = 0;
 
+    grafo->hash = malloc(sizeof(Hash));
+
+    if (grafo->hash == NULL) {
+        free(grafo);
+        return NULL;
+    }
+
+    grafo->hash->tamanho = 100003;
+    grafo->hash->tabela =
+        calloc(grafo->hash->tamanho, sizeof(ItemHash *));
+
+    if (grafo->hash->tabela == NULL) {
+        free(grafo->hash);
+        free(grafo);
+        return NULL;
+    }
+
     return grafo;
 }
-
 // Compara dois códigos caractere por caractere. Retorna <0 se a vem antes, 0 se iguais, >0 se a vem depois.
 int comparar_codigos(const char *a, const char *b){
     int i = 0;
@@ -147,46 +181,86 @@ void copiar_codigo(char *destino, const char *origem){
     destino[i] = '\0';
 }
 
-No* buscar_ponto(Grafo *grafo, const char *codigo){
-    No *atual = grafo->inicio;
+int funcao_hash(const char *chave, int tamanho){
+    unsigned long hash = 0;
 
-    while(atual != NULL){
-        if(comparar_codigos(atual->ponto, codigo)==0){
-            return atual;
+    while(*chave != '\0'){
+        hash = hash * 31 + *chave;
+        chave++;
+    }
+
+    return hash % tamanho;
+}
+int inserir_hash(Hash *hash, No *novo) {
+    int indice = funcao_hash(novo->ponto, hash->tamanho);
+
+    ItemHash *item = malloc(sizeof(ItemHash));
+
+    if (item == NULL) {
+        return 0;
+    }
+
+    item->no = novo;
+
+    // Insere no início da lista de colisões
+    item->prox = hash->tabela[indice];
+    hash->tabela[indice] = item;
+
+    return 1;
+}
+
+No* buscar_ponto(Grafo *grafo, const char *codigo) {
+    int indice = funcao_hash(codigo, grafo->hash->tamanho);
+
+    ItemHash *atual = grafo->hash->tabela[indice];
+
+    while (atual != NULL) {
+        if (comparar_codigos(atual->no->ponto, codigo) == 0) {
+            return atual->no;
         }
 
-        atual = atual->proximo;
+        atual = atual->prox;
     }
 
     return NULL;
 }
-void adicionar_ponto(Grafo *grafo, const char *codigo, int eh_ubs){
+void adicionar_ponto(Grafo *grafo, const char *codigo, int eh_ubs) {
     No *resultado = buscar_ponto(grafo, codigo);
 
-    if(resultado==NULL){
-        No *novo = malloc(sizeof(No));
-        if (novo == NULL){
-            fprintf(stderr, "Sem memoria\n");
-            exit(1);
-        }
-
-        copiar_codigo(novo->ponto, codigo);
-        novo->eh_ubs = eh_ubs;
-        novo->visitado = 0;
-        novo->passos = 0;
-        novo->tempominutos = 0;
-        novo->anterior = NULL;
-        novo->adjacentes = NULL;
-
-        novo->proximo = grafo->inicio;
-        grafo->inicio = novo;
-
-        grafo->quantidade++;
-
-        printf("OK\n");
-    }else{
+    if (resultado != NULL) {
         printf("DUPLICADO\n");
+        return;
     }
+
+    No *novo = malloc(sizeof(No));
+
+    if (novo == NULL) {
+        fprintf(stderr, "Sem memoria\n");
+        exit(1);
+    }
+
+    copiar_codigo(novo->ponto, codigo);
+    novo->eh_ubs = eh_ubs;
+    novo->visitado = 0;
+    novo->passos = 0;
+    novo->tempominutos = 0;
+    novo->anterior = NULL;
+    novo->adjacentes = NULL;
+
+    // Primeiro registra o nó na tabela hash
+    if (!inserir_hash(grafo->hash, novo)) {
+        free(novo);
+        fprintf(stderr, "Sem memoria\n");
+        exit(1);
+    }
+
+    // Depois insere o mesmo nó na lista do grafo
+    novo->proximo = grafo->inicio;
+    grafo->inicio = novo;
+
+    grafo->quantidade++;
+
+    printf("OK\n");
 }
 
 int buscar_trecho(No *origem, No *destino){
@@ -503,25 +577,6 @@ int executaDijkstra(Grafo *grafo, No *origem, No *destino){
         return 0;
     }
     return (destino->tempominutos == INT_MAX) ? -1 : destino->tempominutos;
-}
-
-//Trata a operação TEMPO a b
-void tempo(Grafo *grafo, const char *codA, const char *codB){
-    No *ponto_a = buscar_ponto(grafo, codA);
-    No *ponto_b = buscar_ponto(grafo, codB);
-
-    if(ponto_a == NULL || ponto_b == NULL){
-        printf("NAOEXISTE\n");
-        return;
-    }
-
-    int resultado = executaDijkstra(grafo, ponto_a, ponto_b);
-
-    if(resultado == -1){
-        printf("SEMCAMINHO\n");
-    }else{
-        printf("%d\n", resultado);
-    }
 }
 
 //Trata a operação TEMPO a b
