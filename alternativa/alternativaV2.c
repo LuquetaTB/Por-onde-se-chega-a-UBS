@@ -948,6 +948,8 @@ void executar_linha(Grafo *grafo, Fila *fila, const char *linha){
         ubsprox(grafo, a);
     }else if(strcmp(op, "ISOLADOS") == 0){
         imprimir_isolados(grafo, fila);
+    }else if(strcmp(op, "CRITICOS") == 0){
+        criticos(grafo);
     }
 }
 
