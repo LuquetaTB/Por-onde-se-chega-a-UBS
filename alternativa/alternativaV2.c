@@ -511,22 +511,6 @@ void passos(Grafo *grafo, Fila *fila, const char *codA, const char *codB){
     }
 }
 
-//Função auxiliar para achar o nó não visitado com menor tempo em minutos
-No* menor_tempo(Grafo *grafo){
-    No *atual = grafo->inicio;
-    No *menor = NULL;
-    int menorValor = INT_MAX;
-
-    while(atual != NULL){
-        if(!atual->visitado && atual->tempominutos < menorValor){
-            menorValor = atual->tempominutos;
-            menor = atual;
-        }
-        atual = atual->proximo;
-    }
-    return menor;
-}
-
 //Função que executa o Dijkstra a partir da origem até encontrar o destino, com o menor tempo em minutos, considerando os trechos alagados como intransitáveis
 int executaDijkstra(Grafo *grafo, No *origem, No *destino){
     No *atual = grafo->inicio;
