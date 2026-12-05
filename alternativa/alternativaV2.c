@@ -758,6 +758,136 @@ void imprimir_isolados(Grafo *grafo, Fila *fila){
     free(aux);
 }
 
+int min_int(int a, int b){
+    return (a < b) ? a : b;
+}
+
+//Função auxiliar para registrar um trecho crítico (bridge) entre dois pontos, garantindo que o menor código venha primeiro
+void registrar_critico(Critico **lista, int *qntd, int *cap, const char *p1, const char *p2){
+    if (*qntd == *cap){
+        *cap *= 2;
+        *lista = realloc(*lista, (*cap) * sizeof(Critico));
+    }
+    if (comparar_codigos(p1, p2) < 0){
+        copiar_codigo((*lista)[*qntd].a, p1);
+        copiar_codigo((*lista)[*qntd].b, p2);
+    }else{
+        copiar_codigo((*lista)[*qntd].a, p2);
+        copiar_codigo((*lista)[*qntd].b, p1);
+    }
+    (*qntd)++;
+}
+
+//Função DFS de Tarjan para encontrar os trechos críticos (bridges) do grafo, considerando os trechos alagados como intransitáveis
+void dfs_criticos(No *atual, No *pai, int *tempo, Critico **lista, int *qntd, int *cap){
+    atual->visitado = 1;
+    *tempo += 1;
+    atual->descoberta = *tempo;
+    atual->menorAlca = *tempo;
+    
+
+    Aresta *aresta = atual->adjacentes;
+    while(aresta != NULL){
+        if(aresta->alagada){
+            aresta = aresta->prox_aresta;
+            continue;
+        }
+
+        No *vizinho = aresta->destino;
+        if (vizinho == pai){
+            aresta = aresta->prox_aresta;
+            continue;
+        }
+
+        if (vizinho->visitado){
+            atual->menorAlca = min_int(atual->menorAlca, vizinho->descoberta);
+        } else {
+            dfs_criticos(vizinho, atual, tempo, lista, qntd, cap);
+            atual->menorAlca = min_int(atual->menorAlca, vizinho->menorAlca);
+
+            if (vizinho->menorAlca > atual->descoberta){
+                registrar_critico(lista, qntd, cap, atual->ponto, vizinho->ponto);
+            }
+        }
+        aresta = aresta->prox_aresta;
+    }
+}
+
+//Comparação para o Merge Sort dos trechos críticos, primeiro pelo código a e depois pelo código b
+int comparar_criticos(Critico x, Critico y){
+    int cmp_a = comparar_codigos(x.a, y.a);
+    if(cmp_a != 0){
+        return cmp_a;
+    }
+    return comparar_codigos(x.b, y.b);
+}
+
+//Função auxiliar para intercalar os trechos críticos durante o Merge Sort
+void intercalarCriticos(Critico *v, Critico *aux, int inicio, int meio, int fim){
+    int i = inicio, j = meio, k = inicio;
+
+    while(i < meio && j < fim){
+        if(comparar_criticos(v[i], v[j]) <= 0){
+            aux[k++] = v[i++];
+        }else{
+            aux[k++] = v[j++];
+        }
+    }
+    while(i < meio){
+        aux[k++] = v[i++];
+    }
+    while(j < fim){
+        aux[k++] = v[j++];
+    }
+    for(k = inicio; k < fim; k++){
+        v[k] = aux[k];
+    }
+}
+
+//Função Merge Sort para ordenar os trechos críticos
+void ordenarCriticos(Critico *v, Critico *aux, int inicio, int fim){
+    if(fim - inicio < 2){
+        return;
+    }
+    int meio = (inicio + fim) / 2;
+    ordenarCriticos(v, aux, inicio, meio);
+    ordenarCriticos(v, aux, meio, fim);
+    intercalarCriticos(v, aux, inicio, meio, fim);
+}
+
+//Função principal para encontrar e imprimir os trechos críticos (bridges) do grafo, considerando os trechos alagados como intransitáveis
+void criticos(Grafo *grafo){
+    inicializar_visitados(grafo);
+
+    int cap = 64;
+    int qntd = 0;
+    int tempo = 0;
+    Critico *lista = malloc(cap * sizeof(Critico));
+
+    No *atual = grafo->inicio; 
+    while(atual != NULL){
+        if(!atual->visitado){
+            dfs_criticos(atual, NULL, &tempo, &lista, &qntd, &cap);
+        }
+        atual = atual->proximo;
+    }
+
+    printf("%d\n", qntd);
+
+    if(qntd > 0){
+        Critico *aux = malloc(qntd * sizeof(Critico));
+        ordenarCriticos(lista, aux, 0, qntd);
+
+        for(int i = 0; i < qntd; i++){
+            printf("%s %s\n", lista[i].a, lista[i].b);
+        }
+
+        free(aux);
+    }
+
+    free(lista);
+}
+
 // Lê o arquivo inteiro para a memória. Devolve um vetor de linhas e a quantidade em *total.
 char** ler_arquivo(const char *caminho, int *total){
     FILE *arq = fopen(caminho, "r");
