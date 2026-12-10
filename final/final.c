@@ -26,8 +26,15 @@ struct No{
     int tempominutos;
     struct No *anterior;
     Aresta *adjacentes;
+    int descoberta;          // CRITICOS: ordem em que o ponto foi descoberto na busca
+    int menorAlca;           // CRITICOS: menor "descoberta" que o ponto alcança sem voltar pelo pai
+    Aresta *iter_critico;    // CRITICOS: próxima aresta a examinar (busca sem recursão)
 };
 
+typedef struct Critico{
+    char a[13];
+    char b[13];
+} Critico;
 
 typedef struct ItemHash {
     No *no;
@@ -778,38 +785,61 @@ void registrar_critico(Critico **lista, int *qntd, int *cap, const char *p1, con
     (*qntd)++;
 }
 
-//Função DFS de Tarjan para encontrar os trechos críticos (bridges) do grafo, considerando os trechos alagados como intransitáveis
-void dfs_criticos(No *atual, No *pai, int *tempo, Critico **lista, int *qntd, int *cap){
-    atual->visitado = 1;
+//Busca em profundidade de Tarjan SEM RECURSÃO para achar os trechos críticos (pontes).
+//Usa uma pilha própria (vetor simples) no lugar da pilha de chamadas do sistema,
+//que estoura em bairros grandes quando a pilha é pequena (como no Windows).
+//O "anterior" de cada ponto guarda o pai na busca. Trechos alagados são ignorados.
+void dfs_criticos(No *raiz, No **pilha, int *tempo, Critico **lista, int *qntd, int *cap){
+    int topo = 0;
+
+    raiz->visitado = 1;
     *tempo += 1;
-    atual->descoberta = *tempo;
-    atual->menorAlca = *tempo;
-    
+    raiz->descoberta = *tempo;
+    raiz->menorAlca = *tempo;
+    raiz->anterior = NULL;
+    raiz->iter_critico = raiz->adjacentes;
+    pilha[topo++] = raiz;
 
-    Aresta *aresta = atual->adjacentes;
-    while(aresta != NULL){
-        if(aresta->alagada){
-            aresta = aresta->prox_aresta;
-            continue;
-        }
+    while(topo > 0){
+        No *atual = pilha[topo - 1];
+        Aresta *aresta = atual->iter_critico;
 
-        No *vizinho = aresta->destino;
-        if (vizinho == pai){
-            aresta = aresta->prox_aresta;
-            continue;
-        }
+        if(aresta != NULL){
+            atual->iter_critico = aresta->prox_aresta;  //na próxima volta, examina a aresta seguinte
 
-        if (vizinho->visitado){
-            atual->menorAlca = min_int(atual->menorAlca, vizinho->descoberta);
-        } else {
-            dfs_criticos(vizinho, atual, tempo, lista, qntd, cap);
-            atual->menorAlca = min_int(atual->menorAlca, vizinho->menorAlca);
+            if(aresta->alagada){
+                continue;
+            }
 
-            if (vizinho->menorAlca > atual->descoberta){
-                registrar_critico(lista, qntd, cap, atual->ponto, vizinho->ponto);
+            No *vizinho = aresta->destino;
+            if(vizinho == atual->anterior){
+                continue;  //não volta pelo trecho de onde veio
+            }
+
+            if(vizinho->visitado){
+                atual->menorAlca = min_int(atual->menorAlca, vizinho->descoberta);
+            }else{
+                //"desce" para o vizinho: equivale à chamada recursiva
+                vizinho->visitado = 1;
+                *tempo += 1;
+                vizinho->descoberta = *tempo;
+                vizinho->menorAlca = *tempo;
+                vizinho->anterior = atual;
+                vizinho->iter_critico = vizinho->adjacentes;
+                pilha[topo++] = vizinho;
+            }
+        }else{
+            //terminou os vizinhos de "atual": "volta" para o pai, como no retorno da recursão
+            topo--;
+            No *pai = atual->anterior;
+            if(pai != NULL){
+                pai->menorAlca = min_int(pai->menorAlca, atual->menorAlca);
+
+                if(atual->menorAlca > pai->descoberta){
+                    registrar_critico(lista, qntd, cap, pai->ponto, atual->ponto);
+                }
             }
         }
-        aresta = aresta->prox_aresta;
     }
 }
 
@@ -861,13 +891,18 @@ void criticos(Grafo *grafo){
 
     int cap = 64;
     int qntd = 0;
-    int tempo = 0;
+    int contador = 0;
     Critico *lista = malloc(cap * sizeof(Critico));
+    No **pilha = malloc((grafo->quantidade + 1) * sizeof(No*));
+    if(lista == NULL || pilha == NULL){
+        fprintf(stderr, "Sem memoria\n");
+        exit(1);
+    }
 
-    No *atual = grafo->inicio; 
+    No *atual = grafo->inicio;
     while(atual != NULL){
         if(!atual->visitado){
-            dfs_criticos(atual, NULL, &tempo, &lista, &qntd, &cap);
+            dfs_criticos(atual, pilha, &contador, &lista, &qntd, &cap);
         }
         atual = atual->proximo;
     }
@@ -885,6 +920,7 @@ void criticos(Grafo *grafo){
         free(aux);
     }
 
+    free(pilha);
     free(lista);
 }
 

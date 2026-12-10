@@ -1,0 +1,3 @@
+gcc -O2 -o "alternativa/alternativa.exe" "alternativa/alternativa.c" && gcc -O2 -o "final/final.exe" "final/final.c"
+"alternativa/alternativa.exe" {arquivo}
+"final/final.exe" {arquivo}

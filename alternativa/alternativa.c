@@ -33,6 +33,12 @@ typedef struct Grafo{
     int quantidade;
 }Grafo;
 
+//Um trecho crítico, guardado com o menor código em "a"
+typedef struct Critico{
+    char a[13];
+    char b[13];
+} Critico;
+
 typedef struct Nofila{
     No *ponto;
     struct Nofila *prox;
@@ -611,6 +617,116 @@ void imprimir_isolados(Grafo *grafo, Fila *fila){
     free(aux);
 }
 
+//Registra um trecho crítico, com o menor código primeiro
+void registrar_critico(Critico **lista, int *qntd, int *cap, const char *p1, const char *p2){
+    if(*qntd == *cap){
+        *cap *= 2;
+        *lista = realloc(*lista, (*cap) * sizeof(Critico));
+    }
+    if(comparar_codigos(p1, p2) < 0){
+        copiar_codigo((*lista)[*qntd].a, p1);
+        copiar_codigo((*lista)[*qntd].b, p2);
+    }else{
+        copiar_codigo((*lista)[*qntd].a, p2);
+        copiar_codigo((*lista)[*qntd].b, p1);
+    }
+    (*qntd)++;
+}
+
+//Ordem dos trechos críticos: primeiro pelo código a, depois pelo código b
+int comparar_criticos(Critico x, Critico y){
+    int cmp_a = comparar_codigos(x.a, y.a);
+    if(cmp_a != 0){
+        return cmp_a;
+    }
+    return comparar_codigos(x.b, y.b);
+}
+
+void intercalarCriticos(Critico *v, Critico *aux, int inicio, int meio, int fim){
+    int i = inicio, j = meio, k = inicio;
+
+    while(i < meio && j < fim){
+        if(comparar_criticos(v[i], v[j]) <= 0){
+            aux[k++] = v[i++];
+        }else{
+            aux[k++] = v[j++];
+        }
+    }
+    while(i < meio){
+        aux[k++] = v[i++];
+    }
+    while(j < fim){
+        aux[k++] = v[j++];
+    }
+    for(k = inicio; k < fim; k++){
+        v[k] = aux[k];
+    }
+}
+
+void ordenarCriticos(Critico *v, Critico *aux, int inicio, int fim){
+    if(fim - inicio < 2){
+        return;
+    }
+    int meio = (inicio + fim) / 2;
+    ordenarCriticos(v, aux, inicio, meio);
+    ordenarCriticos(v, aux, meio, fim);
+    intercalarCriticos(v, aux, inicio, meio, fim);
+}
+
+//CRITICOS pelo teste TRECHO POR TRECHO (a comparação que o enunciado exige):
+//para cada trecho não alagado, alaga-o de mentira, testa com a BFS do PASSOS se as
+//duas pontas ainda se alcançam e desfaz. Se não se alcançam, o trecho é crítico.
+//Custo: O(E x (V + E)), por isso não termina no bairro inteiro.
+void criticos(Grafo *grafo, Fila *fila){
+    int cap = 64;
+    int qntd = 0;
+    Critico *lista = malloc(cap * sizeof(Critico));
+    if(lista == NULL){
+        fprintf(stderr, "Sem memoria\n");
+        exit(1);
+    }
+
+    No *atual = grafo->inicio;
+    while(atual != NULL){
+        Aresta *aresta = atual->adjacentes;
+        while(aresta != NULL){
+            No *outro = aresta->destino;
+
+            //cada trecho aparece duas vezes (ida e volta): testa só uma
+            if(!aresta->alagada && comparar_codigos(atual->ponto, outro->ponto) < 0){
+                Aresta *volta = buscar_aresta(outro, atual);
+
+                aresta->alagada = 1;
+                volta->alagada = 1;
+
+                if(qnt_passos(grafo, fila, atual, outro) == -1){
+                    registrar_critico(&lista, &qntd, &cap, atual->ponto, outro->ponto);
+                }
+
+                aresta->alagada = 0;
+                volta->alagada = 0;
+            }
+            aresta = aresta->prox_aresta;
+        }
+        atual = atual->proximo;
+    }
+
+    printf("%d\n", qntd);
+
+    if(qntd > 0){
+        Critico *aux = malloc(qntd * sizeof(Critico));
+        ordenarCriticos(lista, aux, 0, qntd);
+
+        for(int i = 0; i < qntd; i++){
+            printf("%s %s\n", lista[i].a, lista[i].b);
+        }
+
+        free(aux);
+    }
+
+    free(lista);
+}
+
 // Lê o arquivo inteiro para a memória. Devolve um vetor de linhas e a quantidade em *total.
 char** ler_arquivo(const char *caminho, int *total){
     FILE *arq = fopen(caminho, "r");
@@ -671,6 +787,8 @@ void executar_linha(Grafo *grafo, Fila *fila, const char *linha){
         ubsprox(grafo, a);
     }else if(strcmp(op, "ISOLADOS") == 0){
         imprimir_isolados(grafo, fila);
+    }else if(strcmp(op, "CRITICOS") == 0){
+        criticos(grafo, fila);
     }
 }
 
